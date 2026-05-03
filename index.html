@@ -1,0 +1,1254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Building load — Andover & Brockton</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+    <style>
+      :root {
+        --bg: #0f1419;
+        --panel: #1a2332;
+        --text: #e7ecf3;
+        --muted: #8b9aab;
+        --accent: #3d9aed;
+        --andover: #5ec4e8;
+        --brockton: #c8a45c;
+        --border: #2a3a4f;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+      }
+      .wrap {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 1.25rem 1.25rem 2rem;
+      }
+      h1 {
+        font-size: 1.15rem;
+        font-weight: 600;
+        margin: 0 0 0.35rem;
+        letter-spacing: -0.02em;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 0.875rem;
+        margin-bottom: 1.25rem;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem 1rem;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 0.85rem 1rem;
+        margin-bottom: 1rem;
+      }
+      .toolbar label {
+        font-size: 0.8rem;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      input[type="date"],
+      select {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 6px;
+        padding: 0.45rem 0.6rem;
+        font-size: 0.9rem;
+      }
+      select {
+        cursor: pointer;
+        min-width: 10rem;
+      }
+      button {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 0.5rem 0.95rem;
+        font-size: 0.9rem;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(1.08);
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button.secondary {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+      .hint {
+        font-size: 0.78rem;
+        color: var(--muted);
+        width: 100%;
+        margin-top: 0.15rem;
+      }
+      #status {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      #status.error {
+        color: #e88888;
+      }
+      .chart-box {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1rem;
+        height: min(62vh, 520px);
+        position: relative;
+      }
+      .chart-box.rollout-active {
+        cursor: crosshair;
+      }
+      #rolloutHint {
+        font-size: 0.78rem;
+        color: var(--muted);
+        margin-top: 0.5rem;
+        min-height: 1.2em;
+      }
+      .series-tag {
+        font-size: 0.85rem;
+        margin-top: 0.75rem;
+        color: var(--muted);
+      }
+      .series-tag strong {
+        font-weight: 600;
+      }
+      .span-toggle {
+        display: inline-flex;
+        align-items: stretch;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      .span-toggle button {
+        margin: 0;
+        border-radius: 0;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.82rem;
+        font-weight: 500;
+        background: transparent;
+        color: var(--muted);
+        border: none;
+        cursor: pointer;
+        border-right: 1px solid var(--border);
+      }
+      .span-toggle button:last-child {
+        border-right: none;
+      }
+      .span-toggle button:hover {
+        color: var(--text);
+        filter: none;
+      }
+      .span-toggle button[aria-pressed="true"] {
+        background: rgba(61, 154, 237, 0.22);
+        color: var(--text);
+      }
+      .span-toggle button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Building load (15‑minute intervals)</h1>
+      <p class="sub">
+        Pick a site, then step through the calendar. Use one or two days per
+        chart; with multi‑horizon validation CSVs, move the pointer over the
+        chart to see the next H predicted steps from that time.
+      </p>
+
+      <div class="toolbar">
+        <label>
+          Location
+          <select id="locationPick" title="Building / site">
+            <option value="andover">Andover</option>
+            <option value="brockton">Brockton</option>
+          </select>
+        </label>
+        <button type="button" id="btnPrev" title="Previous day (←)">
+          ← Prev
+        </button>
+        <button type="button" id="btnNext" title="Next day (→)">Next →</button>
+        <label>
+          Date
+          <input type="date" id="datePick" />
+        </label>
+        <label>
+          Validation run
+          <select
+            id="validationRunPick"
+            title="Which model run’s predictions to overlay"
+          >
+            <!-- filled by script -->
+          </select>
+        </label>
+        <label>
+          View
+          <select id="viewMode" title="Series to display">
+            <option value="raw">Raw load only</option>
+            <option value="both">Raw + validation</option>
+          </select>
+        </label>
+        <label
+          style="
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0;
+          "
+        >
+          <span style="font-size: 0.8rem; color: var(--muted)">Chart span</span>
+          <div
+            class="span-toggle"
+            role="group"
+            aria-label="Chart span: one or two days"
+          >
+            <button
+              type="button"
+              id="span1d"
+              aria-pressed="true"
+              title="Show one calendar day (96 quarter-hours)"
+            >
+              1 day
+            </button>
+            <button
+              type="button"
+              id="span2d"
+              aria-pressed="false"
+              title="Show two consecutive calendar days (192 quarter-hours)"
+            >
+              2 days
+            </button>
+          </div>
+        </label>
+        <button
+          type="button"
+          class="secondary"
+          id="btnToday"
+          title="Jump to last day in range"
+        >
+          Latest
+        </button>
+        <span id="status">Loading CSV files…</span>
+      </div>
+
+      <div class="chart-box" id="chartBox">
+        <canvas id="chart"></canvas>
+      </div>
+      <p id="rolloutHint" aria-live="polite"></p>
+      <p class="series-tag" id="seriesTag"><strong>Andover</strong> · kW</p>
+    </div>
+
+    <script>
+      const FILES = {
+        andover: "Andover_MA_Building_load_1.csv",
+        brockton: "Brockton_MA_Building_load_2.csv",
+      };
+      /**
+       * Built-in runs (grid / legacy). Optional entries from models/index_validation_runs.json
+       * (written by train_lstm.py --register-index) are merged after this list on load.
+       */
+      const BASE_VALIDATION_RUNS = []; /**[
+      {
+        id: 'h16_smoothl1',
+        label: 'Hidden 16 · SmoothL1',
+        paths: { andover: null, brockton: 'models/validation_preds_brockton_h16_smoothl1.csv' },
+      },
+      {
+        id: 'h32_smoothl1',
+        label: 'Hidden 32 · SmoothL1',
+        paths: {
+          andover: 'models/validation_preds_andover_h32_smoothl1.csv',
+          brockton: 'models/validation_preds_brockton_h32_smoothl1.csv',
+        },
+      },
+      {
+        id: 'h64_smoothl1',
+        label: 'Hidden 64 · SmoothL1',
+        paths: { andover: null, brockton: 'models/validation_preds_brockton_h64_smoothl1.csv' },
+      },
+      {
+        id: 'h16_wmse',
+        label: 'Hidden 16 · WMSE',
+        paths: {
+          andover: 'models/validation_preds_andover_h16_wmse.csv',
+          brockton: 'models/validation_preds_brockton_h16_wmse.csv',
+        },
+      },
+      {
+        id: 'h32_wmse',
+        label: 'Hidden 32 · WMSE',
+        paths: { andover: null, brockton: 'models/validation_preds_brockton_h32_wmse.csv' },
+      },
+      {
+        id: 'h64_wmse',
+        label: 'Hidden 64 · WMSE',
+        paths: { andover: null, brockton: 'models/validation_preds_brockton_h64_wmse.csv' },
+      },
+    ];**/
+
+      /** Filled on load: BASE_VALIDATION_RUNS plus optional manifest from models/index_validation_runs.json */
+      let VALIDATION_RUNS = BASE_VALIDATION_RUNS;
+
+      async function loadIndexValidationManifest() {
+        try {
+          const resp = await fetch("models/index_validation_runs.json", {
+            cache: "no-store",
+          });
+          if (!resp.ok) return;
+          const extra = await resp.json();
+          if (!Array.isArray(extra)) return;
+          const seen = new Set();
+          for (const r of BASE_VALIDATION_RUNS) {
+            if (r && r.id) seen.add(r.id);
+          }
+          const fromManifest = [];
+          for (const r of extra) {
+            if (!r || typeof r.id !== "string" || seen.has(r.id)) continue;
+            seen.add(r.id);
+            fromManifest.push(r);
+          }
+          // JSON order is usually oldest-first; show newest registrations at the top of the list.
+          fromManifest.reverse();
+          VALIDATION_RUNS = [...fromManifest, ...BASE_VALIDATION_RUNS];
+        } catch (_) {
+          /* optional file */
+        }
+      }
+
+      /**
+       * If the active validation run only has CSV paths for one building, switch the location
+       * picker to that site. Otherwise validation maps load but the chart stays on Andover and
+       * shows zero validation days (common for Brockton-only --register-index runs).
+       */
+      function alignLocationToSelectedRun() {
+        const run = VALIDATION_RUNS.find((x) => x.id === selectedRunId);
+        if (!run || !run.paths) return false;
+        const pa = run.paths.andover;
+        const pb = run.paths.brockton;
+        let next = selectedLocation;
+        if (pa && !pb) {
+          if (byLocation.andover.size) next = "andover";
+        } else if (pb && !pa) {
+          if (byLocation.brockton.size) next = "brockton";
+        } else if (
+          pa &&
+          pb &&
+          (run.paths[selectedLocation] == null ||
+            run.paths[selectedLocation] === "")
+        ) {
+          if (byLocation.andover.size && pa) next = "andover";
+          else if (byLocation.brockton.size && pb) next = "brockton";
+        }
+        if (next === selectedLocation) return false;
+        selectedLocation = next;
+        document.getElementById("locationPick").value = selectedLocation;
+        refreshDayKeysForLocation();
+        dayIndex = 0;
+        syncDatePickerBounds();
+        if (dayKeys.length)
+          document.getElementById("datePick").value = dayKeys[0];
+        return true;
+      }
+
+      /** @type {Record<string, Map<string, (number|null)[]>>} */
+      const byLocation = {
+        andover: new Map(),
+        brockton: new Map(),
+      };
+      /** @type {Record<string, Map<string, {actual: (number|null)[], pred: (number|null)[]}>>} */
+      const validationByLocation = {
+        andover: new Map(),
+        brockton: new Map(),
+      };
+      /**
+       * Per (dayKey|slot), full horizon vectors from multi-step CSV (Pred_kW_h01..hH).
+       * pred[h] = forecast for the timestep h steps after the row timestamp (h=0 = same row as h01).
+       */
+      /** @type {Record<string, Map<string, { pred: number[], actual: number[] }>>} */
+      const validationHorizonByLocation = {
+        andover: new Map(),
+        brockton: new Map(),
+      };
+
+      /** Max horizon H parsed from the active run’s CSV (0 = legacy 1-step file). */
+      let multistepHorizonH = 0;
+      /** 1 or 2 consecutive days on the x-axis */
+      let daysVisible = 1;
+      /** Index into the visible label array (0..95 or 0..191); null = no rollout cursor. */
+      let cursorGlobalIndex = null;
+
+      /** Sorted YYYY-MM-DD keys for the selected location only */
+      let dayKeys = [];
+      let dayIndex = 0;
+      /** @type {'andover' | 'brockton'} */
+      let selectedLocation = "andover";
+      /** @type {'raw' | 'both'} */
+      let viewMode = "raw";
+      /** @type {string} */
+      let selectedRunId = "";
+
+      const LOCATION_META = {
+        andover: {
+          label: "Andover",
+          color: "#5ec4e8",
+          fill: "rgba(94, 196, 232, 0.08)",
+        },
+        brockton: {
+          label: "Brockton",
+          color: "#c8a45c",
+          fill: "rgba(200, 164, 92, 0.08)",
+        },
+      };
+
+      function parseDateTime(s) {
+        const trimmed = String(s).trim();
+        const space = trimmed.indexOf(" ");
+        const datePart = space >= 0 ? trimmed.slice(0, space) : trimmed;
+        const timePart = space >= 0 ? trimmed.slice(space + 1).trim() : "0:00";
+        const [m, d, y] = datePart.split("/").map(Number);
+        const timeBits = timePart.split(":");
+        const hh = Number(timeBits[0]) || 0;
+        const mi = Number(timeBits[1]) || 0;
+        return new Date(y, m - 1, d, hh, mi, 0, 0);
+      }
+
+      function toDayKey(dt) {
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+      }
+
+      function slotIndex(dt) {
+        return dt.getHours() * 4 + Math.floor(dt.getMinutes() / 15);
+      }
+
+      function labels96() {
+        const out = [];
+        for (let i = 0; i < 96; i++) {
+          const h = Math.floor(i / 4);
+          const m = (i % 4) * 15;
+          out.push(
+            `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
+          );
+        }
+        return out;
+      }
+
+      function shortWeekday(dayKey) {
+        const [y, mo, d] = dayKey.split("-").map(Number);
+        const dt = new Date(y, mo - 1, d);
+        return dt.toLocaleDateString(undefined, { weekday: "short" });
+      }
+
+      /** Labels for the visible window: 96 or 192 quarter-hour slots. */
+      function buildViewLabels() {
+        const n = slotsInView();
+        const out = [];
+        const k0 = dayKeys[dayIndex];
+        if (!k0) return out;
+        const k1 = dayIndex + 1 < dayKeys.length ? dayKeys[dayIndex + 1] : null;
+        const base = labels96();
+        for (let i = 0; i < n; i++) {
+          if (daysVisible !== 2) {
+            out.push(base[i]);
+            continue;
+          }
+          const slot = i % 96;
+          if (i < 96) {
+            out.push(`${shortWeekday(k0)} ${base[slot]}`);
+          } else if (k1) {
+            out.push(`${shortWeekday(k1)} ${base[slot]}`);
+          } else {
+            out.push(`— ${base[slot]}`);
+          }
+        }
+        return out;
+      }
+
+      /** 96 for single-day view; 192 when two-day span is selected (second half may be empty if only one calendar day exists). */
+      function slotsInView() {
+        return daysVisible === 2 ? 192 : 96;
+      }
+
+      /** Last rendered label count — used to force Chart.js to relayout when x-axis length changes. */
+      let lastSlotsInView = 96;
+
+      function syncSpanToggleUi() {
+        const b1 = document.getElementById("span1d");
+        const b2 = document.getElementById("span2d");
+        if (!b1 || !b2) return;
+        const onlyOne = dayKeys.length < 2;
+        if (onlyOne && daysVisible === 2) {
+          daysVisible = 1;
+        }
+        b2.disabled = onlyOne;
+        b2.title = onlyOne
+          ? "Need at least two days in this series"
+          : "Show two consecutive calendar days (192 quarter-hours)";
+        b1.setAttribute("aria-pressed", daysVisible === 1 ? "true" : "false");
+        b2.setAttribute("aria-pressed", daysVisible === 2 ? "true" : "false");
+      }
+
+      function setDaysVisible(next) {
+        const v = next === 2 ? 2 : 1;
+        if (v === 2 && dayKeys.length < 2) return;
+        daysVisible = v;
+        if (daysVisible === 2 && dayKeys.length >= 2) {
+          const maxStart = dayKeys.length - 2;
+          if (dayIndex > maxStart) {
+            dayIndex = maxStart;
+            const dp = document.getElementById("datePick");
+            if (dp && dayKeys[dayIndex]) dp.value = dayKeys[dayIndex];
+          }
+        }
+        syncSpanToggleUi();
+        if (cursorGlobalIndex != null) {
+          const sp = slotsInView();
+          cursorGlobalIndex = Math.min(cursorGlobalIndex, Math.max(0, sp - 1));
+        }
+        updateChart();
+      }
+
+      /** Map global chart index → calendar day key and 0..95 slot. */
+      function globalIndexToDaySlot(gix) {
+        if (!dayKeys.length || gix == null || gix < 0) return null;
+        const span = slotsInView();
+        if (gix >= span) return null;
+        if (gix < 96) {
+          return { dayKey: dayKeys[dayIndex], slot: gix };
+        }
+        if (dayIndex + 1 < dayKeys.length) {
+          return { dayKey: dayKeys[dayIndex + 1], slot: gix - 96 };
+        }
+        return null;
+      }
+
+      function inferHorizonFromHeader(headerCells) {
+        let maxH = 0;
+        for (const h of headerCells) {
+          const m = String(h)
+            .trim()
+            .match(/^Pred_kW_h(\d+)$/i);
+          if (m) maxH = Math.max(maxH, parseInt(m[1], 10));
+        }
+        return maxH;
+      }
+
+      function parseCsv(text, locationKey) {
+        const lines = text.split(/\r?\n/);
+        const map = byLocation[locationKey];
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line.trim()) continue;
+          const comma = line.indexOf(",");
+          if (comma < 0) continue;
+          const dtStr = line.slice(0, comma);
+          const loadStr = line.slice(comma + 1).trim();
+          const dt = parseDateTime(dtStr);
+          if (Number.isNaN(dt.getTime())) continue;
+          const day = toDayKey(dt);
+          const slot = slotIndex(dt);
+          if (slot < 0 || slot > 95) continue;
+          let val = null;
+          if (loadStr !== "") {
+            const n = parseFloat(loadStr);
+            val = Number.isFinite(n) ? n : null;
+          }
+          if (!map.has(day)) {
+            map.set(day, Array(96).fill(null));
+          }
+          const arr = map.get(day);
+          arr[slot] = val;
+        }
+      }
+
+      /**
+       * Parses validation CSV: legacy (DateTime, Actual_kW, Pred_kW, …) or DMO multi-horizon
+       * (… Pred_kW_h01 … Pred_kW_hH). Returns H from header (0 if single-step only).
+       */
+      function parseValidationCsv(text, locationKey) {
+        const lines = text.split(/\r?\n/);
+        if (lines.length < 2) return 0;
+        const header = lines[0].split(",").map((s) => s.trim());
+        const col = {};
+        header.forEach((name, i) => {
+          col[name] = i;
+        });
+        const H = inferHorizonFromHeader(header);
+        const map = validationByLocation[locationKey];
+        const hMap = validationHorizonByLocation[locationKey];
+
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line.trim()) continue;
+          const parts = line.split(",");
+          if (parts.length < 3) continue;
+          const dt = parseDateTime(parts[0]);
+          if (Number.isNaN(dt.getTime())) continue;
+          const day = toDayKey(dt);
+          const slot = slotIndex(dt);
+          if (slot < 0 || slot > 95) continue;
+
+          const ia = col.Actual_kW;
+          const ip = col.Pred_kW;
+          const actual = Number.parseFloat(
+            ia !== undefined ? parts[ia] : parts[1],
+          );
+          const pred = Number.parseFloat(
+            ip !== undefined ? parts[ip] : parts[2],
+          );
+
+          if (!map.has(day)) {
+            map.set(day, {
+              actual: Array(96).fill(null),
+              pred: Array(96).fill(null),
+            });
+          }
+          const rowDay = map.get(day);
+          rowDay.actual[slot] = Number.isFinite(actual) ? actual : null;
+          rowDay.pred[slot] = Number.isFinite(pred) ? pred : null;
+
+          if (H >= 1) {
+            const preds = [];
+            const acts = [];
+            for (let h = 1; h <= H; h++) {
+              const pk = `Pred_kW_h${String(h).padStart(2, "0")}`;
+              const ak = `Actual_kW_h${String(h).padStart(2, "0")}`;
+              const pi = col[pk];
+              const ai = col[ak];
+              const p = pi !== undefined ? Number.parseFloat(parts[pi]) : NaN;
+              const a = ai !== undefined ? Number.parseFloat(parts[ai]) : NaN;
+              preds.push(Number.isFinite(p) ? p : NaN);
+              acts.push(Number.isFinite(a) ? a : NaN);
+            }
+            hMap.set(`${day}|${slot}`, { pred: preds, actual: acts });
+          }
+        }
+        return H;
+      }
+
+      function refreshDayKeysForLocation() {
+        dayKeys = [...byLocation[selectedLocation].keys()].sort();
+      }
+
+      /** Closest day that exists in dayKeys to the requested YYYY-MM-DD */
+      function indexForDateKey(key) {
+        const exact = dayKeys.indexOf(key);
+        if (exact >= 0) return exact;
+        let after = dayKeys.findIndex((k) => k >= key);
+        if (after < 0) return dayKeys.length - 1;
+        if (after === 0) return 0;
+        const prev = dayKeys[after - 1];
+        const next = dayKeys[after];
+        const noon = (s) => new Date(s + "T12:00:00");
+        const dPrev = Math.abs(noon(key) - noon(prev));
+        const dNext = Math.abs(noon(next) - noon(key));
+        return dPrev <= dNext ? after - 1 : after;
+      }
+
+      let chart;
+
+      function seriesLabel() {
+        return `${LOCATION_META[selectedLocation].label} (kW)`;
+      }
+
+      function applyLocationStyles() {
+        const m = LOCATION_META[selectedLocation];
+        const ds = chart.data.datasets[0];
+        ds.label = seriesLabel();
+        ds.borderColor = m.color;
+        ds.backgroundColor = m.fill;
+        document.getElementById("seriesTag").innerHTML =
+          `<strong>${m.label}</strong> · kW`;
+      }
+
+      /**
+       * @param {{ preserveYRange?: { min: number, max: number } | null }} [opts]
+       * When preserveYRange is set (e.g. after switching validation run), Y min/max stay fixed for this draw so the plot does not rescale.
+       */
+      function updateChart(opts = {}) {
+        if (!chart || !dayKeys.length) return;
+        const key = dayKeys[dayIndex];
+        const labels = buildViewLabels();
+        if (!labels.length) return;
+        const span = labels.length;
+        if (cursorGlobalIndex != null && cursorGlobalIndex >= span) {
+          cursorGlobalIndex = span - 1;
+        }
+
+        const niceDate = (k) => {
+          const [y, m, d] = k.split("-").map(Number);
+          const dt = new Date(y, m - 1, d);
+          return dt.toLocaleDateString(undefined, {
+            weekday: "long",
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          });
+        };
+
+        let titleText = niceDate(key);
+        if (daysVisible === 2 && dayIndex + 1 < dayKeys.length) {
+          titleText = `${niceDate(dayKeys[dayIndex])} — ${niceDate(dayKeys[dayIndex + 1])}`;
+        } else if (daysVisible === 2 && dayKeys.length < 2) {
+          titleText = `${niceDate(key)} (only one day in range)`;
+        }
+
+        const series = rawSeriesForView();
+        const va = validationSeriesForView("actual");
+        const vp = validationSeriesForView("pred");
+        const { predArr, actArr } = buildRolloutArrays();
+        const showRollout = multistepHorizonH >= 1 && cursorGlobalIndex != null;
+
+        chart.data.labels = labels;
+        chart.data.datasets[0].data = series;
+        chart.data.datasets[0].hidden = false;
+        chart.data.datasets[1].data = va;
+        chart.data.datasets[2].data = vp;
+        chart.data.datasets[1].hidden = viewMode === "raw";
+        chart.data.datasets[2].hidden = viewMode === "raw";
+        chart.data.datasets[3].data = actArr;
+        chart.data.datasets[4].data = predArr;
+        chart.data.datasets[3].hidden = !showRollout;
+        chart.data.datasets[4].hidden = !showRollout;
+        chart.options.scales.x.ticks.maxTicksLimit = span > 96 ? 24 : 12;
+        chart.options.plugins.title = {
+          display: true,
+          text: titleText,
+          color: "#e7ecf3",
+          font: { size: 14, weight: "600" },
+        };
+
+        const pr = opts.preserveYRange;
+        let appliedYFreeze = false;
+        if (pr && Number.isFinite(pr.min) && Number.isFinite(pr.max)) {
+          chart.options.scales.y.min = pr.min;
+          chart.options.scales.y.max = pr.max;
+          appliedYFreeze = true;
+        }
+        const spanChanged = lastSlotsInView !== span;
+        lastSlotsInView = span;
+        // 'none' can leave the x scale stale when label count changes; run a full update when span changes.
+        if (spanChanged) {
+          chart.update();
+        } else {
+          chart.update("none");
+        }
+        if (appliedYFreeze) {
+          delete chart.options.scales.y.min;
+          delete chart.options.scales.y.max;
+        }
+
+        document.getElementById("datePick").value = key;
+        updateRolloutHint();
+      }
+
+      function setDayIndex(i) {
+        if (!dayKeys.length) return;
+        let next = Math.max(0, Math.min(dayKeys.length - 1, i));
+        if (daysVisible === 2 && dayKeys.length >= 2) {
+          next = Math.min(next, dayKeys.length - 2);
+        }
+        dayIndex = next;
+        cursorGlobalIndex = null;
+        updateChart();
+      }
+
+      function syncDatePickerBounds() {
+        const dp = document.getElementById("datePick");
+        if (!dayKeys.length) return;
+        dp.min = dayKeys[0];
+        dp.max = dayKeys[dayKeys.length - 1];
+      }
+
+      function validationRunLabel() {
+        const r = VALIDATION_RUNS.find((x) => x.id === selectedRunId);
+        return r ? r.label : selectedRunId;
+      }
+
+      function updateStatusLine() {
+        const el = document.getElementById("status");
+        if (!dayKeys.length) {
+          el.textContent = "No days for this location.";
+          return;
+        }
+        const minD = dayKeys[0];
+        const maxD = dayKeys[dayKeys.length - 1];
+        const validationDays = validationByLocation[selectedLocation].size;
+        const hStr =
+          multistepHorizonH > 0
+            ? ` · forecast horizon H=${multistepHorizonH}`
+            : "";
+        el.textContent = `${LOCATION_META[selectedLocation].label}: ${dayKeys.length} days · ${minD} … ${maxD} · run: ${validationRunLabel()} · validation days: ${validationDays}${hStr}`;
+      }
+
+      function clearValidationMaps() {
+        validationByLocation.andover.clear();
+        validationByLocation.brockton.clear();
+        validationHorizonByLocation.andover.clear();
+        validationHorizonByLocation.brockton.clear();
+        multistepHorizonH = 0;
+      }
+
+      /** Load validation CSVs for the given run id into validationByLocation. */
+      async function loadValidationForRun(runId) {
+        const run = VALIDATION_RUNS.find((x) => x.id === runId);
+        if (!run) return;
+        selectedRunId = runId;
+        clearValidationMaps();
+        const tasks = [];
+        for (const loc of ["andover", "brockton"]) {
+          const path = run.paths[loc];
+          if (!path) continue;
+          tasks.push(
+            (async () => {
+              try {
+                const resp = await fetch(path, { cache: "no-store" });
+                if (!resp.ok) return;
+                const txt = await resp.text();
+                const h = parseValidationCsv(txt, loc);
+                multistepHorizonH = Math.max(multistepHorizonH, h);
+              } catch (_) {
+                /* optional overlay */
+              }
+            })(),
+          );
+        }
+        await Promise.all(tasks);
+      }
+
+      function rawSeriesForView() {
+        const span = slotsInView();
+        const k0 = dayKeys[dayIndex];
+        if (!k0) return Array(span).fill(null);
+        const a = byLocation[selectedLocation].get(k0) || Array(96).fill(null);
+        if (span <= 96) return [...a];
+        const k1 = dayIndex + 1 < dayKeys.length ? dayKeys[dayIndex + 1] : null;
+        const b = k1
+          ? byLocation[selectedLocation].get(k1) || Array(96).fill(null)
+          : Array(96).fill(null);
+        return [...a, ...b];
+      }
+
+      function validationSeriesForView(which) {
+        const span = slotsInView();
+        const k0 = dayKeys[dayIndex];
+        if (!k0) return Array(span).fill(null);
+        const v0 = validationByLocation[selectedLocation].get(k0);
+        const a0 = v0 ? v0[which] : Array(96).fill(null);
+        if (span <= 96) return [...a0];
+        const k1 = dayIndex + 1 < dayKeys.length ? dayKeys[dayIndex + 1] : null;
+        const v1 = k1 ? validationByLocation[selectedLocation].get(k1) : null;
+        const a1 = v1 ? v1[which] : Array(96).fill(null);
+        return [...a0, ...a1];
+      }
+
+      function buildRolloutArrays() {
+        const n = slotsInView();
+        const predArr = Array(n).fill(null);
+        const actArr = Array(n).fill(null);
+        if (cursorGlobalIndex == null || multistepHorizonH < 1) {
+          return { predArr, actArr };
+        }
+        const cell = globalIndexToDaySlot(cursorGlobalIndex);
+        if (!cell) return { predArr, actArr };
+        const row = validationHorizonByLocation[selectedLocation].get(
+          `${cell.dayKey}|${cell.slot}`,
+        );
+        if (!row) return { predArr, actArr };
+        for (let h = 0; h < multistepHorizonH; h++) {
+          const idx = cursorGlobalIndex + h;
+          if (idx >= n) break;
+          const p = row.pred[h];
+          const a = row.actual[h];
+          predArr[idx] = Number.isFinite(p) ? p : null;
+          actArr[idx] = Number.isFinite(a) ? a : null;
+        }
+        return { predArr, actArr };
+      }
+
+      function daySlotToReadable(dayKey, slot) {
+        const [y, mo, d] = dayKey.split("-").map(Number);
+        const hh = Math.floor(slot / 4);
+        const mi = (slot % 4) * 15;
+        const dt = new Date(y, mo - 1, d, hh, mi, 0, 0);
+        return dt.toLocaleString(undefined, {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function updateRolloutHint() {
+        const el = document.getElementById("rolloutHint");
+        const box = document.getElementById("chartBox");
+        if (!multistepHorizonH || multistepHorizonH < 1) {
+          el.textContent = "";
+          box.classList.remove("rollout-active");
+          return;
+        }
+        box.classList.add("rollout-active");
+        if (cursorGlobalIndex == null) {
+          el.textContent = `Horizon H=${multistepHorizonH}: hover or drag on the chart to plot the model’s next ${multistepHorizonH} quarter‑hours from the pointer time.`;
+          return;
+        }
+        const cell = globalIndexToDaySlot(cursorGlobalIndex);
+        if (!cell) {
+          el.textContent = "";
+          return;
+        }
+        const origin = daySlotToReadable(cell.dayKey, cell.slot);
+        const hasRow = validationHorizonByLocation[selectedLocation].has(
+          `${cell.dayKey}|${cell.slot}`,
+        );
+        el.textContent = hasRow
+          ? `Rollout origin: ${origin} · next ${multistepHorizonH} steps (pred vs actual per lead).`
+          : `Rollout origin: ${origin} · no validation row for this slot in the current run.`;
+      }
+
+      /** Call when switching location; jumps to first day of that series. */
+      function onLocationChange() {
+        selectedLocation = document.getElementById("locationPick").value;
+        cursorGlobalIndex = null;
+        refreshDayKeysForLocation();
+        dayIndex = 0;
+        lastSlotsInView = -1;
+        syncDatePickerBounds();
+        if (dayKeys.length) {
+          document.getElementById("datePick").value = dayKeys[0];
+        }
+        syncSpanToggleUi();
+        applyLocationStyles();
+        updateChart();
+        updateStatusLine();
+      }
+
+      /** Vertical guide at the rollout origin (uses closure over cursorGlobalIndex). */
+      const rolloutCrosshairPlugin = {
+        id: "rolloutCrosshair",
+        afterDraw(chart) {
+          if (cursorGlobalIndex == null) return;
+          const meta = chart.getDatasetMeta(0);
+          const el = meta.data[cursorGlobalIndex];
+          const xScale = chart.scales.x;
+          let xi;
+          if (el && !el.skip && Number.isFinite(el.x)) {
+            xi = el.x;
+          } else if (typeof xScale.getPixelForValue === "function") {
+            xi = xScale.getPixelForValue(cursorGlobalIndex);
+          } else {
+            return;
+          }
+          const { top, bottom } = chart.chartArea;
+          const ctx = chart.ctx;
+          ctx.save();
+          ctx.strokeStyle = "rgba(200, 210, 230, 0.55)";
+          ctx.setLineDash([3, 5]);
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(xi, top);
+          ctx.lineTo(xi, bottom);
+          ctx.stroke();
+          ctx.restore();
+        },
+      };
+
+      function pickXIndexFromEvent(nativeEvent) {
+        if (!chart) return null;
+        const els = chart.getElementsAtEventForMode(
+          nativeEvent,
+          "index",
+          { intersect: false },
+          false,
+        );
+        if (els.length) return els[0].index;
+        return null;
+      }
+
+      function bindChartPointer() {
+        const canvas = chart.canvas;
+        const onPtr = (e) => {
+          if (multistepHorizonH < 1) return;
+          const idx = pickXIndexFromEvent(e);
+          if (idx == null) return;
+          cursorGlobalIndex = idx;
+          updateChart();
+        };
+        canvas.addEventListener("pointermove", onPtr);
+        canvas.addEventListener("pointerdown", onPtr);
+      }
+
+      async function load() {
+        const status = document.getElementById("status");
+        try {
+          const [ra, rb] = await Promise.all([
+            fetch(FILES.andover).then((r) => {
+              if (!r.ok) throw new Error(`Failed to load ${FILES.andover}`);
+              return r.text();
+            }),
+            fetch(FILES.brockton).then((r) => {
+              if (!r.ok) throw new Error(`Failed to load ${FILES.brockton}`);
+              return r.text();
+            }),
+          ]);
+          parseCsv(ra, "andover");
+          parseCsv(rb, "brockton");
+
+          await loadIndexValidationManifest();
+
+          const runSel = document.getElementById("validationRunPick");
+          runSel.innerHTML = "";
+          for (const r of VALIDATION_RUNS) {
+            const opt = document.createElement("option");
+            opt.value = r.id;
+            opt.textContent = r.label;
+            runSel.appendChild(opt);
+          }
+          selectedRunId = VALIDATION_RUNS[0]?.id ?? "";
+          runSel.value = selectedRunId;
+          await loadValidationForRun(selectedRunId);
+          if (!byLocation.andover.size && !byLocation.brockton.size) {
+            throw new Error("No data rows found.");
+          }
+
+          selectedLocation = byLocation.andover.size ? "andover" : "brockton";
+          const locSel = document.getElementById("locationPick");
+          locSel.querySelector('option[value="andover"]').disabled =
+            !byLocation.andover.size;
+          locSel.querySelector('option[value="brockton"]').disabled =
+            !byLocation.brockton.size;
+          locSel.value = selectedLocation;
+          alignLocationToSelectedRun();
+          refreshDayKeysForLocation();
+          if (!dayKeys.length) throw new Error("No data rows found.");
+          dayIndex = 0;
+
+          syncDatePickerBounds();
+          document.getElementById("datePick").value = dayKeys[0];
+
+          chart = new Chart(document.getElementById("chart"), {
+            type: "line",
+            data: {
+              labels: labels96(),
+              datasets: [
+                {
+                  label: seriesLabel(),
+                  data: [],
+                  borderColor: LOCATION_META[selectedLocation].color,
+                  backgroundColor: LOCATION_META[selectedLocation].fill,
+                  borderWidth: 2,
+                  pointRadius: 0,
+                  pointHoverRadius: 4,
+                  tension: 0.12,
+                  spanGaps: false,
+                },
+                {
+                  label: "Validation actual (kW)",
+                  data: [],
+                  borderColor: "#9aa9bb",
+                  backgroundColor: "rgba(154, 169, 187, 0.08)",
+                  borderWidth: 2,
+                  pointRadius: 0,
+                  pointHoverRadius: 3,
+                  tension: 0.12,
+                  spanGaps: false,
+                  hidden: true,
+                },
+                {
+                  label: "Validation predicted (kW)",
+                  data: [],
+                  borderColor: "#ff8a3d",
+                  backgroundColor: "rgba(255, 138, 61, 0.06)",
+                  borderWidth: 2,
+                  borderDash: [6, 4],
+                  pointRadius: 0,
+                  pointHoverRadius: 3,
+                  tension: 0.12,
+                  spanGaps: false,
+                  hidden: true,
+                },
+                {
+                  label: "Rollout actual (next H, kW)",
+                  data: [],
+                  borderColor: "rgba(154, 169, 187, 0.75)",
+                  backgroundColor: "transparent",
+                  borderWidth: 1.5,
+                  borderDash: [2, 3],
+                  pointRadius: 0,
+                  pointHoverRadius: 2,
+                  tension: 0.12,
+                  spanGaps: false,
+                  hidden: true,
+                },
+                {
+                  label: "Rollout predicted (next H, kW)",
+                  data: [],
+                  borderColor: "#9fdc5f",
+                  backgroundColor: "rgba(159, 220, 95, 0.06)",
+                  borderWidth: 2.5,
+                  pointRadius: 0,
+                  pointHoverRadius: 3,
+                  tension: 0.12,
+                  spanGaps: false,
+                  hidden: true,
+                },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: "index", intersect: false },
+              scales: {
+                x: {
+                  ticks: {
+                    color: "#8b9aab",
+                    maxRotation: 0,
+                    autoSkip: true,
+                    maxTicksLimit: 12,
+                  },
+                  grid: { color: "rgba(42, 58, 79, 0.6)" },
+                },
+                y: {
+                  title: { display: true, text: "kW", color: "#8b9aab" },
+                  ticks: { color: "#8b9aab" },
+                  grid: { color: "rgba(42, 58, 79, 0.6)" },
+                },
+              },
+              plugins: {
+                legend: {
+                  display: true,
+                  labels: {
+                    color: "#e7ecf3",
+                    filter: (legendItem) =>
+                      legendItem.datasetIndex !== 1 &&
+                      legendItem.datasetIndex !== 3,
+                  },
+                },
+                tooltip: {
+                  enabled: false,
+                },
+              },
+            },
+            plugins: [rolloutCrosshairPlugin],
+          });
+
+          applyLocationStyles();
+          bindChartPointer();
+          syncSpanToggleUi();
+          lastSlotsInView = -1;
+          updateChart();
+          updateStatusLine();
+          status.classList.remove("error");
+        } catch (e) {
+          status.textContent = String(e.message || e);
+          status.classList.add("error");
+        }
+      }
+
+      document
+        .getElementById("btnPrev")
+        .addEventListener("click", () => setDayIndex(dayIndex - 1));
+      document
+        .getElementById("btnNext")
+        .addEventListener("click", () => setDayIndex(dayIndex + 1));
+      document
+        .getElementById("btnToday")
+        .addEventListener("click", () => setDayIndex(dayKeys.length - 1));
+
+      document
+        .getElementById("locationPick")
+        .addEventListener("change", () => onLocationChange());
+      document.getElementById("viewMode").addEventListener("change", (e) => {
+        const v = e.target.value;
+        viewMode = v === "validation" ? "both" : v;
+        if (viewMode !== v) e.target.value = viewMode;
+        updateChart();
+      });
+
+      document
+        .getElementById("span1d")
+        .addEventListener("click", () => setDaysVisible(1));
+      document
+        .getElementById("span2d")
+        .addEventListener("click", () => setDaysVisible(2));
+
+      document
+        .getElementById("validationRunPick")
+        .addEventListener("change", async (e) => {
+          const id = e.target.value;
+          document.getElementById("status").textContent = "Loading validation…";
+          cursorGlobalIndex = null;
+          let yPreserve = null;
+          const yScale = chart?.scales?.y;
+          if (
+            yScale &&
+            Number.isFinite(yScale.min) &&
+            Number.isFinite(yScale.max)
+          ) {
+            yPreserve = { min: yScale.min, max: yScale.max };
+          }
+          await loadValidationForRun(id);
+          if (alignLocationToSelectedRun()) {
+            applyLocationStyles();
+          }
+          syncSpanToggleUi();
+          updateChart({ preserveYRange: yPreserve });
+          updateStatusLine();
+        });
+
+      document.getElementById("datePick").addEventListener("change", (e) => {
+        const v = e.target.value;
+        if (!v || !dayKeys.length) return;
+        const idx = indexForDateKey(v);
+        setDayIndex(idx);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.target.closest("input, textarea, select")) return;
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setDayIndex(dayIndex - 1);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setDayIndex(dayIndex + 1);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          setDayIndex(0);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          setDayIndex(dayKeys.length - 1);
+        }
+      });
+
+      load();
+    </script>
+  </body>
+</html>

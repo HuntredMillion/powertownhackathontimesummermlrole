@@ -1,0 +1,65 @@
+---
+title: "Power Town - Building Load Forecasting"
+author: "Hunter Miller"
+date: "2026-04-28"
+output: pdf_document
+---
+
+# 1 Feature Engineering
+I began with a naive approach of training an RNN on the data, so all of my data design decisions reflect this choice. I used a 7-dimentsional input vector to represent normalized load (z-scored), cyclic time (sin/cos for day of week and hour of day), a binary flag for holidays, and temperature. I sourced temperature data from Open-Meteo's Historical Forecast API, which gives short-horizon predictions (the values are forecasted 3-6 hours out). This gives a close analogue to inference conditions, which will rely on forecasted weather (albeit forecasts with more distant leads).
+
+# 2 Models
+I decided to test LSTMs--the standard deep learning approach to time series modeling--and LightGBM--a gradient boosting framework for an ensembles of decision trees. Together, the two cover the two dominant relevant paradigms for tackling time series problems: learned sequence representation and classic ML on engineered features. For both models, my target was a length-96 vector representing the load for the next 24 hours. I used an 80/20 temporal split for training/testing and a batch size of 32. On all of my runs, I evaluated forecasting quality using the RMSE in kW.
+
+For the LSTM, I used 2 layers, performing parameter sweeps on the number of hidden units (16 32 64), loss functions (WMSE, SmoothL1), and number of leads with residual connections (applied to first N leads; 0,4,8). For Andover, I found best performance with 32 hidden units on SmoothL1 with persistence residual connection applied to the first 4 leads. For Brockton, peak performance occured with 16 hidden units on SmoothL1 with no persistence residuals.
+
+
+For the LGBM, I used the following temporal lag features:
+
+**Load Lag Features**
+
+- **Recent Timesteps:**
+  &emsp;*t-1, t-2, t-3, t-4* — captures short-term momentum
+- **Daily Cycles:**
+  &emsp;*t-96, t-97, t-98* — same time yesterday
+- **Weekly & Multi-day Lags:**
+  &emsp;*t-192* — two days ago
+  &emsp;*t-672* — same time last week
+
+**Temperature Lags**
+
+- *temp<sub>t</sub>, temp<sub>t-1</sub>, temp<sub>t-4</sub>, temp<sub>t-96</sub>*
+
+**Rolling Statistics on Load**
+
+- *Rolling Means:*<br>
+  &emsp;`rm4` (1 hr), `rm12` (3 hr), `rm96` (24 hr)
+- *Rolling Standard Deviations:*<br>
+  &emsp;`rs12` (3 hr), `rs96` (24 hr)
+- *Rolling Max:*<br>
+  &emsp;`rmax96` — peak load in last 24 hours (provides peak shaving context)
+
+I varied tree size (500, 1000), then the number of leaves (15, 31, 63), and finally minimum number of child samples per leaf (20, 50, 100). On both Andover and Brockton, I got the best results on tree size 500 with learning rate 0.05 using 15 leaves with min_child_samples = 100. Further, every LGBM run performed strictly better than every LSTM run. However, I did find that the andover model perfomed better without temperature data--this likely means that HVAC load is negligible in comparison to the profile of general factory processes.
+
+![Comparison of Andover Runs (note that LGBM's don't use epochs, their validation results lie on the y-axis)](images/Andover_comp.png)
+
+
+
+# 3 Analysis
+The best models I produced are names lgbm-andover-notemp-dmo-H96-500-15-mc100 and lgbm-brockton-wtemp-dmo-H96-500-15-mc100
+
+
+![RMSE in kW and bias over leads for Brockton model](images/brocktonchart.png)
+The RMSE curve looks really healthy--we see a steep rise before error flattens out. Around h=20, 5 hours out, the model shifts from relying on the shortest load lags to using a more cyclic, daily pattern, resulting in the 'knee' shape. The bias is slightly concerning--for our use cases (peak shaving) its preferential to overpredict. In the future, I would recalibrate the model, adding a rolling mean correction or something of that sort.
+
+![RMSE in kW and bias over leads for Andover model](images/brocktonchart.png)
+Andover has a very similar profile, plus a bias that is in the safe direction.
+
+One of the huge upsides to LGBMs are their insanely-fast training time and absurdly breakneck-lightspeed-hyperdrive inference speed. On my machine, training ran in 33 seconds and validation on 150 day's worth of data in less than a second. This model is very much suited for edge deplopyment.
+
+With more time, I would test different selections of lag features. Another nice feature of LGBMs is that they are so interpretable due to a manual selection of lag features. While the choices I made are intuitive, I'm sure there's a more optimal set of features waiting to be found.
+
+
+○ how the model performs with limited historical data **
+
+○ what you would build next with more time
