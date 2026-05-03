@@ -1,0 +1,98 @@
+[
+  {
+    "id": "train-brockton-silantbr",
+    "label": "lstm-brockton-wtemp-dmo-H96-h16",
+    "paths": {
+      "andover": null,
+      "brockton": "models/validation_preds_brockton_h16_H96_wtemp_dmo_silantbr.csv"
+    }
+  },
+  {
+    "id": "train-brockton-4dpysavh",
+    "label": "lgbm-brockton-wtemp-dmo-H96-500-15-mc100",
+    "paths": {
+      "andover": null,
+      "brockton": "models/validation_preds_brockton_lgbm_L15_n500_H96_wtemp_stk_dmo_4dpysavh.csv"
+    }
+  },
+  {
+    "id": "train-andover-6yfpg1zi",
+    "label": "lgbm-andover-wtemp-dmo-H96-500-15-mc100",
+    "paths": {
+      "andover": "models/validation_preds_andover_lgbm_L15_n500_H96_wtemp_stk_dmo_6yfpg1zi.csv",
+      "brockton": null
+    }
+  },
+  {
+    "id": "train-andover-ucdqbhr7",
+    "label": "lstm-andover-wtemp-dmo-H96-h32-resid4",
+    "paths": {
+      "andover": "models/validation_preds_andover_h32_H96_wtemp_dmo_resp4_ucdqbhr7.csv",
+      "brockton": null
+    }
+  },
+  {
+    "id": "train-andover-uaqch8gd",
+    "label": "lgbm-andover-notemp-dmo-H96-500-15-mc100",
+    "paths": {
+      "andover": "models/validation_preds_andover_lgbm_L15_n500_H96_notemp_stk_dmo_uaqch8gd.csv",
+      "brockton": null
+    }
+  },
+  {
+    "id": "train-brockton-r5tqo92r",
+    "label": "lgbm-brockton-notemp-dmo-H96-500-15-mc100",
+    "paths": {
+      "andover": null,
+      "brockton": "models/validation_preds_brockton_lgbm_L15_n500_H96_notemp_stk_dmo_r5tqo92r.csv"
+    }
+  },
+  {
+    "id": "train-andover-gzs0fkdr",
+    "label": "lgbm-andover-notemp-dmo-H96-500-15-mc100-2week",
+    "paths": {
+      "andover": "models/validation_preds_andover_lgbm_L15_n500_H96_notemp_stk_dmo_gzs0fkdr.csv",
+      "brockton": null
+    }
+  },
+  {
+    "id": "train-brockton-bso3lzwq",
+    "label": "lgbm-brockton-wtemp-dmo-H96-500-15-mc100-2week",
+    "paths": {
+      "andover": null,
+      "brockton": "models/validation_preds_brockton_lgbm_L15_n500_H96_wtemp_stk_dmo_bso3lzwq.csv"
+    }
+  },
+  {
+    "id": "train-andover-jxpdzh9c",
+    "label": "lgbm-andover-notemp-dmo-H96-500-15-mc100-1month",
+    "paths": {
+      "andover": "models/validation_preds_andover_lgbm_L15_n500_H96_notemp_stk_dmo_jxpdzh9c.csv",
+      "brockton": null
+    }
+  },
+  {
+    "id": "train-brockton-cwsz9g5y",
+    "label": "lgbm-brockton-wtemp-dmo-H96-500-15-mc100-1month",
+    "paths": {
+      "andover": null,
+      "brockton": "models/validation_preds_brockton_lgbm_L15_n500_H96_wtemp_stk_dmo_cwsz9g5y.csv"
+    }
+  },
+  {
+    "id": "train-andover-ba4swl2d",
+    "label": "lgbm-andover-notemp-dmo-H96-500-15-mc100-3month",
+    "paths": {
+      "andover": "models/validation_preds_andover_lgbm_L15_n500_H96_notemp_stk_dmo_ba4swl2d.csv",
+      "brockton": null
+    }
+  },
+  {
+    "id": "train-brockton-ektm2bxo",
+    "label": "lgbm-brockton-wtemp-dmo-H96-500-15-mc100-3month",
+    "paths": {
+      "andover": null,
+      "brockton": "models/validation_preds_brockton_lgbm_L15_n500_H96_wtemp_stk_dmo_ektm2bxo.csv"
+    }
+  }
+]

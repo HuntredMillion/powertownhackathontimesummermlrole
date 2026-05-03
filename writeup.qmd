@@ -4,11 +4,12 @@ author: "Hunter Miller"
 date: "2026-04-28"
 output: pdf_document
 ---
+# 1 Instructions
 
-# 1 Feature Engineering
+# 2 Feature Engineering
 I began with a naive approach of training an RNN on the data, so all of my data design decisions reflect this choice. I used a 7-dimentsional input vector to represent normalized load (z-scored), cyclic time (sin/cos for day of week and hour of day), a binary flag for holidays, and temperature. I sourced temperature data from Open-Meteo's Historical Forecast API, which gives short-horizon predictions (the values are forecasted 3-6 hours out). This gives a close analogue to inference conditions, which will rely on forecasted weather (albeit forecasts with more distant leads).
 
-# 2 Models
+# 3 Models
 I decided to test LSTMs--the standard deep learning approach to time series modeling--and LightGBM--a gradient boosting framework for an ensembles of decision trees. Together, the two cover the two dominant relevant paradigms for tackling time series problems: learned sequence representation and classic ML on engineered features. For both models, my target was a length-96 vector representing the load for the next 24 hours. I used an 80/20 temporal split for training/testing and a batch size of 32. On all of my runs, I evaluated forecasting quality using the RMSE in kW.
 
 For the LSTM, I used 2 layers, performing parameter sweeps on the number of hidden units (16 32 64), loss functions (WMSE, SmoothL1), and number of leads with residual connections (applied to first N leads; 0,4,8). For Andover, I found best performance with 32 hidden units on SmoothL1 with persistence residual connection applied to the first 4 leads. For Brockton, peak performance occured with 16 hidden units on SmoothL1 with no persistence residuals.
@@ -45,21 +46,29 @@ I varied tree size (500, 1000), then the number of leaves (15, 31, 63), and fina
 
 
 
-# 3 Analysis
-The best models I produced are names lgbm-andover-notemp-dmo-H96-500-15-mc100 and lgbm-brockton-wtemp-dmo-H96-500-15-mc100
+# 4 Analysis
+The best models I produced are named lgbm-andover-notemp-dmo-H96-500-15-mc100 and lgbm-brockton-wtemp-dmo-H96-500-15-mc100
 
 
 ![RMSE in kW and bias over leads for Brockton model](images/brocktonchart.png)
 The RMSE curve looks really healthy--we see a steep rise before error flattens out. Around h=20, 5 hours out, the model shifts from relying on the shortest load lags to using a more cyclic, daily pattern, resulting in the 'knee' shape. The bias is slightly concerning--for our use cases (peak shaving) its preferential to overpredict. In the future, I would recalibrate the model, adding a rolling mean correction or something of that sort.
 
-![RMSE in kW and bias over leads for Andover model](images/brocktonchart.png)
-Andover has a very similar profile, plus a bias that is in the safe direction.
+![RMSE in kW and bias over leads for Andover model](images/andoverchart.png)
+Andover has a very similar profile, plus a bias that is in the safe direction. However, assessing the validation profiles, this bias largely comes from overpredicting base load rather than overpredicting peaks.
+
+![RMSE in kW and bias over leads for Andover model with temperature](images/andovertempchart.png)
+The Andover model with temperature, despite having a worse kW RMSE, has a much higher bias and overpredicts peaks. For this reason, it might be preferential to use this model for peak-shaving.
+
+
+![RMSE in kW for limited historical data on Brockton](images/Brockton_limited_data.png)
+![](images/limited_comp.png)
+
+With limited historical data, the Brockton model still performs quite well. Using some back-of-the-napkin math, training with only 2 weeks of data gives an RMSE of 33.6% of the mean load, compared to a 23.9% mean load error from training normally (80% of the dataset, so ~660 days). Andover has much worse-looking math: 65.6% of mean using 2 weeks versus 25.7% from our best model. However, mean-load comparions only tell part of the story; looking at percent of max, performance is comparable across both datasets and remains relatively low. Further, a visual inspection of the validation load shows that the model still captures the overall profile--it just is unable to account for shifts in the profile. For example, in the image below, the model will experience large errors for spikes that occur earlier than spikes seen in the test distribution. In deployment, we would be able to cheaply fine-tune the model on that day's actuals before forecasting the next. With even 2 weeks of base training plus daily online updates, the model should be able to quickly learn building-specific timing idiosyncrasies.
+![Validation predictions of Andover on 2 weeks of training dat](images/andover_2week.png)
+
+
 
 One of the huge upsides to LGBMs are their insanely-fast training time and absurdly breakneck-lightspeed-hyperdrive inference speed. On my machine, training ran in 33 seconds and validation on 150 day's worth of data in less than a second. This model is very much suited for edge deplopyment.
 
-With more time, I would test different selections of lag features. Another nice feature of LGBMs is that they are so interpretable due to a manual selection of lag features. While the choices I made are intuitive, I'm sure there's a more optimal set of features waiting to be found.
 
-
-○ how the model performs with limited historical data **
-
-○ what you would build next with more time
+With more time, I would test different selections of lag features. Another nice feature of LGBMs is that they are so interpretable due to a manual selection of lag features. While the choices I made are intuitive, I'm sure there's a more optimal set of features waiting to be found.I would also attempt to tackle the timing issue associated with limited-data models. We could directly predict max(load[t:t+96]) and argmax(load[t:t+96]) as explicit targets, and bias argmax predictions toward earlier timesteps during training to ensure that peaks are caught.
