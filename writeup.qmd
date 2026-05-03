@@ -6,9 +6,6 @@ output: pdf_document
 ---
 # 1 Instructions
 
-## Notice on validation CSVs (GitHub)
-
-The `models/validation_preds_*.csv` files included in this repository were **cut down** so the project stays within GitHub size limits. **Not every validation timestep is present** in those hosted files, and the interactive web app only sees what is in the repo. Summary figures and metrics in this report that reflect the **full** held-out test period were produced from **local** training runs. To recover **complete** validation predictions (and to refresh plots or the web app with full series), **retrain locally** using the commands below with the desired hyperparameters and `--register-index` if you want new CSVs registered in `models/index_validation_runs.json`.
 
 ## Environment
 

@@ -117,10 +117,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <section id="instructions" class="level1">
 <h1>1 Instructions</h1>
-<section id="notice-on-validation-csvs-github" class="level2">
-<h2 class="anchored" data-anchor-id="notice-on-validation-csvs-github">Notice on validation CSVs (GitHub)</h2>
-<p>The <code>models/validation_preds_*.csv</code> files included in this repository were <strong>cut down</strong> so the project stays within GitHub size limits. <strong>Not every validation timestep is present</strong> in those hosted files, and the interactive web app only sees what is in the repo. Summary figures and metrics in this report that reflect the <strong>full</strong> held-out test period were produced from <strong>local</strong> training runs. To recover <strong>complete</strong> validation predictions (and to refresh plots or the web app with full series), <strong>retrain locally</strong> using the commands below with the desired hyperparameters and <code>--register-index</code> if you want new CSVs registered in <code>models/index_validation_runs.json</code>.</p>
-</section>
 <section id="environment" class="level2">
 <h2 class="anchored" data-anchor-id="environment">Environment</h2>
 <p>From the repository root, create a virtual environment and install dependencies:</p>
